@@ -1,4 +1,7 @@
 import sqlite3
+from contextlib import closing
+from math import isfinite
+from uuid import uuid4
 from datetime import datetime
 
 DB_PATH = "dukaanai.db"
@@ -148,7 +151,7 @@ def create_order(customer, items):
     total = sum(i["quantity"] * i["unit_price"] for i in items)
     conn = get_conn()
     c = conn.cursor()
-    code = "ORD-" + datetime.now().strftime("%Y%m%d%H%M%S")
+    code = "ORD-" + datetime.now().strftime("%Y%m%d") + "-" + uuid4().hex[:12].upper()
     c.execute(
         "INSERT INTO orders (order_code, customer, total, status, created_at) VALUES (?,?,?,?,?)",
         (code, customer, total, "PENDING", datetime.now().isoformat())
@@ -193,11 +196,36 @@ def order_items_for(order_id):
     return [dict(r) for r in rows]
 
 
-def update_order_status(order_id, status):
-    conn = get_conn()
-    conn.execute("UPDATE orders SET status=? WHERE id=?", (status, order_id))
-    conn.commit()
-    conn.close()
+def change_order_status(order_id, status):
+    """Claim the transition under a write lock. Roll back the entire basket on error."""
+    previous = {"CONFIRMED": "PENDING", "REJECTED": "PENDING", "PENDING": "REJECTED"}[status]
+    with closing(get_conn()) as conn, conn:
+        changed = conn.execute(
+            "UPDATE orders SET status=? WHERE id=? AND status=?",
+            (status, order_id, previous),
+        )
+        if not changed.rowcount:
+            raise ValueError("This order changed or was removed. Refresh the orders list.")
+        if status != "CONFIRMED":
+            return
+
+        items = conn.execute("SELECT * FROM order_items WHERE order_id=?", (order_id,)).fetchall()
+        if not items:
+            raise ValueError("This order has no items.")
+        for item in items:
+            qty = item["quantity"]
+            if not isinstance(qty, (int, float)) or not isfinite(qty) or qty <= 0:
+                raise ValueError("Invalid order quantity.")
+            result = conn.execute(
+                """UPDATE products SET current_stock = ROUND(current_stock - ?, 4)
+                   WHERE id=? AND current_stock >= ? AND unit=? AND name=?""",
+                (qty, item["product_id"], qty, item["unit"], item["product_name"]),
+            )
+            if not result.rowcount:
+                raise ValueError(
+                    f"Check stock and product details for {item['product_name']}. "
+                    "The order is still pending. No stock was deducted."
+                )
 
 
 def get_order_with_items(order_id):
@@ -256,7 +284,8 @@ def dashboard_stats():
     ).fetchone()[0]
     best = conn.execute("""
         SELECT product_name, SUM(quantity) as qty
-        FROM order_items GROUP BY product_name ORDER BY qty DESC LIMIT 5
+        FROM order_items JOIN orders ON orders.id = order_items.order_id
+        WHERE orders.status = 'CONFIRMED' GROUP BY product_name ORDER BY qty DESC LIMIT 5
     """).fetchall()
     by_day = conn.execute("""
         SELECT substr(created_at,1,10) as day, SUM(total) as sales
@@ -280,7 +309,8 @@ def sales_by_product(limit=10):
                SUM(quantity) AS total_qty,
                SUM(line_total) AS total_revenue,
                COUNT(DISTINCT order_id) AS times_ordered
-        FROM order_items
+        FROM order_items JOIN orders ON orders.id = order_items.order_id
+        WHERE orders.status = 'CONFIRMED'
         GROUP BY product_name
         ORDER BY total_revenue DESC
         LIMIT ?
@@ -311,7 +341,7 @@ def recent_sales_for_product(product_name, days=14):
         SELECT COALESCE(SUM(oi.quantity), 0) AS qty
         FROM order_items oi
         JOIN orders o ON o.id = oi.order_id
-        WHERE oi.product_name = ?
+        WHERE oi.product_name = ? AND o.status = 'CONFIRMED'
           AND o.created_at >= datetime('now', ?)
     """, (product_name, f'-{days} days')).fetchone()
     conn.close()
@@ -337,7 +367,7 @@ def all_customers():
     rows = conn.execute("""
         SELECT customer,
                COUNT(*) AS order_count,
-               SUM(total) AS total_spent,
+               SUM(CASE WHEN status = 'CONFIRMED' THEN total ELSE 0 END) AS total_spent,
                MAX(created_at) AS last_order
         FROM orders
         WHERE customer IS NOT NULL AND customer != 'Guest'
