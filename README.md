@@ -1,5 +1,12 @@
 # ShopAI — AI-Assisted Business Assistant for Small Shops
 
+## Compare available products by quantity and budget
+
+Open Customer Chat and expand the budget finder. Select a catalog unit and quantity, search by name or alias and send a match to the editable basket. Chat also supports `compare rice under 500` locally. Prices are per listed unit, so check pack sizes. Comparison alone never places an order.
+
+Passed 2 comparison tests and 5 checkout tests locally. Run `python -m unittest discover -s tests -p test_comparison.py` and repeat with `test_checkout.py`. Streamlit UI was syntax checked only.
+
+
 ShopAI is a Streamlit prototype exploring how small retailers can manage customer orders, inventory and sales information through a conversational interface. Customers can describe orders in **English, Urdu or Roman Urdu**. The application combines language understanding with database-backed product, price and stock information.
 
 > **Project status:** portfolio / prototype application. It demonstrates an order and inventory workflow; it is not a production point-of-sale platform and does not process real payments.
