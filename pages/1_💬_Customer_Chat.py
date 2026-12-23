@@ -1,7 +1,6 @@
-import re as _re
 import streamlit as st
 from db import (
-    init_db, recent_orders, low_stock_products,
+    init_db,
     find_product, get_product_by_id, list_products,
 )
 from agents import classify_message, generate_reply, resolve_ambiguous_followup
@@ -12,16 +11,6 @@ st.set_page_config(page_title="Customer Chat · ShopAI", page_icon="💬", layou
 inject_theme()
 sidebar_brand()
 init_db()
-
-
-@st.cache_data(ttl=30)
-def cached_recent_orders(limit=8):
-    return recent_orders(limit)
-
-
-@st.cache_data(ttl=30)
-def cached_low_stock():
-    return low_stock_products()
 
 
 @st.cache_data(ttl=30)
@@ -51,20 +40,14 @@ def _trim_messages():
         st.session_state.messages = st.session_state.messages[-40:]
 
 
-def _base_name(product_name):
-    cleaned = _re.sub(r"\s*\d+.*$", "", product_name).strip().lower()
-    return cleaned or product_name.lower().split()[0]
-
-
 def _add_to_draft(products):
-    """Replace by base name: adding 'Atta 10kg' replaces 'Atta 5kg'."""
+    """Update one product without replacing other pack sizes."""
     for p in products:
         if p["quantity"] <= 0:
             continue
-        base = _base_name(p["product"])
         st.session_state.draft_items = [
             d for d in st.session_state.draft_items
-            if _base_name(d["product"]) != base
+            if d["product_id"] != p["product_id"]
         ]
         st.session_state.draft_items.append({
             "product": p["product"], "product_id": p["product_id"],
@@ -73,104 +56,90 @@ def _add_to_draft(products):
         })
 
 
-def _draft_summary():
-    items_with_ids = [
-        {"product": d["product"], "product_id": d["product_id"],
-         "quantity": d["quantity"], "unit": d["unit"],
-         "unit_price": d["unit_price"]}
-        for d in st.session_state.draft_items
-    ]
-    return build_order_summary(items_with_ids)
+def clear_basket():
+    st.session_state.draft_items = []
+    st.session_state.pending_ambiguous = None
+    st.session_state.pending_spend_orders = []
 
 
-page_header(
-    "A better way to take orders",
-    "CUSTOMER AI DESK",
-    'Try: "5kg atta" or "1 dozen eggs". The AI will ask if a unit is unclear.',
-)
+page_header("New order", "Sales desk",
+            "Search the catalog or type an order in English, Urdu or Roman Urdu.")
 
+receipt = st.session_state.pop("receipt", None)
+if receipt:
+    st.success(receipt)
 
-with st.sidebar:
-    st.header("📋 Recent Orders")
-    orders = cached_recent_orders(8)
-    if not orders:
-        st.caption("No orders yet.")
+with st.container(border=True):
+    st.subheader("Product catalog")
+    products = {p["id"]: p for p in list_products()}
+    if products:
+        def label(pid):
+            p = products[pid]
+            return f"{p['name']}  ·  Rs. {p['unit_price']:,.2f} / {p['unit']}"
+
+        left, middle, right = st.columns([3, 1, 1.4], vertical_alignment="bottom")
+        pid = left.selectbox("Search products", list(products), format_func=label)
+        product = products[pid]
+        unit = product["unit"]
+        stock = product["current_stock"]
+        step = 0.25 if unit.lower() in ("kg", "l", "liter", "litre") else 1
+        qty = middle.number_input(f"Quantity ({unit})", min_value=step,
+                                  value=type(step)(1), step=step, key=f"qty_{pid}")
+        exists = any(d["product_id"] == pid for d in st.session_state.draft_items)
+        if right.button("Update quantity" if exists else "Add to basket",
+                        disabled=qty > stock, type="primary", use_container_width=True):
+            _add_to_draft([dict(product=product["name"], product_id=pid,
+                                quantity=qty, unit=unit, unit_price=product["unit_price"])])
+            st.rerun()
+        if qty > stock:
+            st.warning(f"Only {stock:g} {unit} available. Select a smaller quantity or another product.")
+        else:
+            st.caption(f"{stock:g} {unit} available  ·  Line total Rs. {qty * product['unit_price']:,.2f}")
     else:
-        for o in orders:
-            st.markdown(
-                f"**{o['order_code']}**  \n_{o['customer']}_ — **Rs.{o['total']}**  \n"
-                f"<small>{o['created_at'][:19]} · {o['status']}</small>",
-                unsafe_allow_html=True,
-            )
-            st.divider()
+        st.info("Add a product in Inventory to start taking orders.")
 
-    st.header("⚠️ Low Stock")
-    lows = cached_low_stock()
-    if not lows:
-        st.caption("All good 👍")
+with st.container(border=True):
+    st.subheader("Basket")
+    if not st.session_state.draft_items:
+        st.caption("Add a product above or try typing “5kg atta” below.")
     else:
-        for p in lows:
-            st.markdown(f"- **{p['name']}**: {p['current_stock']} {p['unit']}")
-
+        summary = build_order_summary(st.session_state.draft_items)
+        for item in summary["items"] + summary["out_of_stock"]:
+            name, price, action = st.columns([3, 1.5, 1], vertical_alignment="center")
+            name.write(f"{item['product']}  ×  {item['quantity']:g} {item['unit']}")
+            if item["available"]:
+                price.write(f"Rs. {item['line_total']:,.2f}")
+            else:
+                price.warning(item["reason"])
+            if action.button("Remove", key=f"remove_{item['product_id']}", use_container_width=True):
+                st.session_state.draft_items.remove(next(
+                    d for d in st.session_state.draft_items if d["product_id"] == item["product_id"]))
+                st.rerun()
+        st.divider()
+        customer, total = st.columns([2, 1])
+        buyer = customer.text_input("Customer name (optional)", placeholder="Guest", max_chars=80,
+                                    key="basket_customer")
+        total.metric("Available items", f"Rs. {summary['grand_total']:,.2f}")
+        st.caption("Stock is deducted when the shopkeeper accepts the order.")
+        send, clear = st.columns([2, 1])
+        if send.button("Send for approval", type="primary", use_container_width=True,
+                       disabled=bool(summary["out_of_stock"]) or not summary["items"]):
+            result = execute_order(summary, customer=buyer.strip() or "Guest")
+            if result["ok"]:
+                st.session_state.receipt = (
+                    f"{result['order_code']} · Rs. {result['total']:,.2f} · Awaiting approval")
+                clear_basket()
+                st.cache_data.clear()
+                st.rerun()
+            else:
+                st.error(result["error"])
+        if clear.button("Clear basket", use_container_width=True):
+            clear_basket()
+            st.rerun()
 
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
-
-
-if st.session_state.draft_items:
-    st.divider()
-    st.subheader("🧾 Order Draft (not final yet)")
-    summary = _draft_summary()
-    for it in summary["items"]:
-        c1, c2, c3 = st.columns([3, 3, 2])
-        with c1:
-            st.markdown(f"✅ **{it['product']}** — {it['quantity']} {it['unit']}")
-        with c2:
-            st.markdown(f"Rs. {it['unit_price']:.2f} × {it['quantity']} = **Rs. {it['line_total']:.2f}**")
-        with c3:
-            st.markdown("*In stock*")
-    for oos in summary["out_of_stock"]:
-        st.warning(f"⚠️ {oos['product']} — {oos['reason']}")
-    st.markdown(f"### Total: Rs. {summary['grand_total']:.2f}")
-
-    c_a, c_b, c_c = st.columns(3)
-    with c_a:
-        if st.button("✅ Confirm Order", use_container_width=True,
-                     disabled=len(summary["items"]) == 0, type="primary"):
-            result = execute_order(summary, customer=st.session_state.get("customer_name", "Guest"))
-            if not result["ok"]:
-                reply = f"Order fail: {result['error']}"
-            else:
-                reply = (
-                    f"✅ Order confirmed!\n\n"
-                    f"**Order ID:** `{result['order_code']}`  \n"
-                    f"**Total:** Rs. {result['total']:.2f}  \n"
-                    f"**Status:** PENDING\n\nShukriya! 🙏"
-                )
-            st.session_state.messages.append({"role": "assistant", "content": reply})
-            st.session_state.draft_items = []
-            st.session_state.pending_ambiguous = None
-            st.session_state.pending_spend_orders = []
-            st.cache_data.clear()
-            _trim_messages()
-            st.rerun()
-    with c_b:
-        if st.button("🗑️ Clear Draft", use_container_width=True):
-            st.session_state.draft_items = []
-            st.session_state.pending_ambiguous = None
-            st.session_state.pending_spend_orders = []
-            st.session_state.messages.append({"role": "assistant", "content": "Draft clear."})
-            _trim_messages()
-            st.rerun()
-    with c_c:
-        if st.button("❌ Cancel All", use_container_width=True):
-            st.session_state.draft_items = []
-            st.session_state.pending_ambiguous = None
-            st.session_state.pending_spend_orders = []
-            st.session_state.messages.append({"role": "assistant", "content": "Cancelled."})
-            _trim_messages()
-            st.rerun()
 
 
 user_msg = st.chat_input("Type your order...")
@@ -342,9 +311,9 @@ if user_msg:
                             "unit_price": s["unit_price"],
                         }])
                     st.session_state.pending_spend_orders = []
-                    reply = "Theek hai, add kar diya. Neeche Confirm Order dabaiye."
+                    reply = "Theek hai, add kar diya. Upar Send for approval dabaiye."
                 else:
-                    reply = "Neeche 'Confirm Order' button dabaiye. 🙂"
+                    reply = "Upar 'Send for approval' button dabaiye. 🙂"
 
             elif intent == "cancel":
                 st.session_state.draft_items = []
