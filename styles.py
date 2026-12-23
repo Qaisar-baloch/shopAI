@@ -1,332 +1,87 @@
-"""
-ShopAI — Custom theme module (Modern SaaS).
-
-Usage in any page:
-    from styles import inject_theme, page_header, sidebar_brand, footer
-    inject_theme()
-    sidebar_brand()
-    page_header("Title", "TAG", "Subtitle")
-"""
+"""Shared visual system and navigation for ShopAI."""
+from html import escape
 
 import streamlit as st
 
-
-# ===============================================================
-# Palette — Modern SaaS (deep navy · light main · electric blue)
-# ===============================================================
-NAVY = "#0F1729"
-NAVY_2 = "#1A2540"
-BLUE = "#3B82F6"
-BLUE_DK = "#2563EB"
-GREEN = "#10B981"
-AMBER = "#F59E0B"
-RED = "#EF4444"
-GRAY_BG = "#F8FAFC"
-GRAY_CARD = "#FFFFFF"
-GRAY_BORDER = "#E2E8F0"
-TEXT_DK = "#0F172A"
-TEXT_MID = "#475569"
-TEXT_LT = "#94A3B8"
+CHAT = "pages/1_💬_Customer_Chat.py"
+DASHBOARD = "pages/2_📊_Dashboard.py"
+INVENTORY = "pages/3_📦_Inventory.py"
+ORDERS = "pages/4_🧾_Orders.py"
+CUSTOMERS = "pages/5_👥_Customers.py"
 
 
 def inject_theme():
-    st.markdown(f"""
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
-
-        /* Hide the default entry-page nav item (shows as "app") */
-        [data-testid="stSidebarNav"] ul li:first-child {{
-            display: none;
-        }}
-
-        /* Workspace label above nav */
-        [data-testid="stSidebarNav"]::before {{
-            content: "WORKSPACE";
-            display: block;
-            font-size: 0.65rem;
-            font-weight: 600;
-            letter-spacing: 0.14em;
-            color: {TEXT_LT};
-            padding: 0 12px 8px 12px;
-            margin-top: 8px;
-        }}
-
-        /* Hide the Deploy button (keep Manage app) */
-        [data-testid="stAppDeployButton"] {{
-            display: none !important;
-        }}
-
-        html, body, [class*="css"] {{
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            color: {TEXT_DK};
-        }}
-        h1, h2, h3, h4 {{
-            font-family: 'Space Grotesk', 'Inter', sans-serif !important;
-            color: {TEXT_DK} !important;
-            letter-spacing: -0.02em;
-        }}
-        h1 {{ font-weight: 700 !important; }}
-        h2, h3 {{ font-weight: 600 !important; }}
-
-        .stApp {{
-            background-color: {GRAY_BG};
-        }}
-
-        /* Main content: push down so page-header pill is never clipped */
-        .block-container {{
-            padding-top: 3.5rem !important;
-            padding-bottom: 3rem;
-            max-width: 1300px;
-        }}
-
-        /* Shrink Streamlit's internal header so it doesn't overlap */
-        [data-testid="stHeader"] {{
-            height: 2rem;
-            background: transparent;
-        }}
-
-        [data-testid="stSidebar"] {{
-            background-color: {NAVY} !important;
-        }}
-        [data-testid="stSidebar"] * {{
-            color: {TEXT_LT} !important;
-        }}
-        [data-testid="stSidebar"] h1,
-        [data-testid="stSidebar"] h2,
-        [data-testid="stSidebar"] h3,
-        [data-testid="stSidebar"] strong {{
-            color: #FFFFFF !important;
-            font-family: 'Space Grotesk', sans-serif !important;
-        }}
-        [data-testid="stSidebar"] a {{
-            border-radius: 8px !important;
-            padding: 8px 12px !important;
-            transition: all 0.15s ease;
-        }}
-        [data-testid="stSidebar"] a:hover {{
-            background-color: {NAVY_2} !important;
-        }}
-        [data-testid="stSidebar"] a[aria-current="page"] {{
-            background-color: {BLUE}33 !important;
-            border-left: 3px solid {BLUE} !important;
-        }}
-
-        .shopai-brand {{
-            padding: 1rem 0.5rem 1.25rem 0.5rem;
-            border-bottom: 1px solid #FFFFFF22;
-            margin-bottom: 1rem;
-        }}
-        .shopai-brand .title {{
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 1.4rem;
-            font-weight: 700;
-            color: #FFFFFF;
-            letter-spacing: -0.02em;
-            line-height: 1.1;
-        }}
-        .shopai-brand .tag {{
-            font-size: 0.68rem;
-            text-transform: uppercase;
-            letter-spacing: 0.14em;
-            color: {TEXT_LT};
-            margin-top: 4px;
-            font-weight: 500;
-        }}
-
-        .stButton > button {{
-            border-radius: 8px !important;
-            font-weight: 500 !important;
-            border: 1px solid {GRAY_BORDER} !important;
-            background: #FFFFFF !important;
-            color: {TEXT_DK} !important;
-            transition: all 0.15s ease;
-        }}
-        .stButton > button:hover {{
-            border-color: {BLUE} !important;
-            color: {BLUE} !important;
-        }}
-        .stButton > button[kind="primary"] {{
-            background: {BLUE} !important;
-            border-color: {BLUE} !important;
-            color: #FFFFFF !important;
-        }}
-        .stButton > button[kind="primary"]:hover {{
-            background: {BLUE_DK} !important;
-            border-color: {BLUE_DK} !important;
-        }}
-
-        [data-testid="stMetric"] {{
-            background: {GRAY_CARD};
-            border: 1px solid {GRAY_BORDER};
-            border-radius: 12px;
-            padding: 1rem 1.25rem;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-        }}
-        [data-testid="stMetricLabel"] {{
-            color: {TEXT_MID} !important;
-            font-size: 0.8rem !important;
-            font-weight: 500 !important;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-        }}
-        [data-testid="stMetricValue"] {{
-            font-family: 'Space Grotesk', sans-serif !important;
-            color: {TEXT_DK} !important;
-            font-weight: 700 !important;
-        }}
-
-        [data-testid="stChatMessage"] {{
-            border-radius: 12px;
-            padding: 0.75rem 1rem;
-            margin-bottom: 0.5rem;
-            border: 1px solid {GRAY_BORDER};
-        }}
-        [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {{
-            background: {BLUE}11;
-        }}
-        [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]) {{
-            background: {GRAY_CARD};
-        }}
-
-        [data-testid="stChatInput"] textarea {{
-            border-radius: 10px !important;
-        }}
-
-        [data-testid="stExpander"] {{
-            border: 1px solid {GRAY_BORDER} !important;
-            border-radius: 10px !important;
-            background: {GRAY_CARD};
-        }}
-        [data-testid="stExpander"] summary {{
-            font-weight: 500;
-        }}
-
-        [data-testid="stDataFrame"] {{
-            border-radius: 10px;
-            border: 1px solid {GRAY_BORDER};
-        }}
-
-        .stTabs [data-baseweb="tab-list"] {{
-            gap: 4px;
-            border-bottom: 1px solid {GRAY_BORDER};
-        }}
-        .stTabs [data-baseweb="tab"] {{
-            border-radius: 8px 8px 0 0;
-            padding: 8px 16px;
-            font-weight: 500;
-            color: {TEXT_MID};
-        }}
-        .stTabs [aria-selected="true"] {{
-            color: {BLUE} !important;
-            border-bottom: 2px solid {BLUE} !important;
-        }}
-
-        [data-testid="stAlert"] {{
-            border-radius: 10px;
-            border: 1px solid {GRAY_BORDER};
-        }}
-
-        /* Page header block — pill + title + subtitle */
-        .page-header {{
-            margin-top: 0.5rem;
-            margin-bottom: 1.5rem;
-            padding-top: 0.5rem;
-        }}
-        .page-header .pill {{
-            display: inline-block;
-            font-size: 0.68rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.12em;
-            color: {BLUE};
-            background: {BLUE}15;
-            padding: 5px 12px;
-            border-radius: 999px;
-            margin-bottom: 14px;
-            border: 1px solid {BLUE}33;
-            line-height: 1;
-        }}
-        .page-header .title {{
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 2rem;
-            font-weight: 700;
-            color: {TEXT_DK};
-            letter-spacing: -0.025em;
-            line-height: 1.15;
-            margin: 0 0 0.5rem 0;
-        }}
-        .page-header .subtitle {{
-            font-size: 1rem;
-            color: {TEXT_MID};
-            line-height: 1.5;
-            max-width: 720px;
-            margin: 0;
-        }}
-
-        .badge {{
-            display: inline-block;
-            padding: 2px 10px;
-            border-radius: 999px;
-            font-size: 0.75rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
-        }}
-        .badge-pending   {{ background: {AMBER}22; color: #B45309; }}
-        .badge-confirmed {{ background: {GREEN}22; color: #047857; }}
-        .badge-rejected  {{ background: {RED}22;   color: #B91C1C; }}
-        .badge-ok        {{ background: {GREEN}22; color: #047857; }}
-        .badge-low       {{ background: {AMBER}22; color: #B45309; }}
-        .badge-out       {{ background: {RED}22;   color: #B91C1C; }}
-
-        .shopai-footer {{
-            margin-top: 3rem;
-            padding-top: 1.5rem;
-            border-top: 1px solid {GRAY_BORDER};
-            text-align: center;
-            font-size: 0.8rem;
-            color: {TEXT_LT};
-        }}
-    </style>
-    """, unsafe_allow_html=True)
+    st.markdown("""
+<style>
+.stApp {background:#f6f7f2}
+[data-testid="stHeader"] {background:transparent;height:2.5rem}
+.block-container {max-width:1280px;padding:3.5rem 4% 2rem}
+[data-testid="stSidebar"] {background:#fff;border-right:1px solid #dee5de}
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {padding-top:1rem}
+.brand {display:flex;align-items:center;gap:12px;font-size:26px;font-weight:800;letter-spacing:-1px;margin-bottom:16px}
+.brand b {display:grid;place-items:center;width:40px;height:40px;border-radius:13px;
+ background:#104c40;color:#d0f18a;font-size:23px}
+[data-testid="stPageLink"] a {border-radius:11px;padding:.65rem .85rem}
+[data-testid="stPageLink"] a:hover,[data-testid="stPageLink"] a[aria-current="page"] {background:#e4f2e9;color:#125541}
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {gap:.4rem}
+[data-testid="stVerticalBlockBorderWrapper"]:has(>div>[data-testid="stVerticalBlock"]){border-color:#dfe6dc}
+[data-testid="stMetric"],[data-testid="stExpander"],[data-testid="stChatMessage"] {
+ background:white;border:1px solid #dfe6dc;border-radius:16px;padding:12px 18px}
+[data-testid="stMetricValue"] {font-size:clamp(20px,2vw,32px);font-weight:650;letter-spacing:-.04em}
+.stButton button,.stDownloadButton button {border-radius:10px;font-weight:600;min-height:44px}
+h1,h2,h3 {letter-spacing:-.035em}
+.eyebrow {color:#287059;font-size:11px;letter-spacing:1.6px;font-weight:750;text-transform:uppercase;margin:12px 0 6px}
+.page-title {font-weight:750;line-height:1.15;font-size:clamp(28px,3vw,40px);letter-spacing:-.04em}
+.subtitle {margin:8px 0 10px;color:#597169}
+.shop-banner {background:#104c40;color:white;border-radius:23px;position:relative;overflow:hidden;padding:32px 35% 33px 34px}
+.shop-banner .eyebrow {color:#c6ed91;margin:0}
+.shop-banner .page-title {margin:12px 0}
+.shop-banner .subtitle {color:#d8e9df;margin:0}
+.shop-banner img {position:absolute;height:100%;width:35%;right:2%;top:0;object-fit:contain}
+.panel {background:white;border:1px solid #dee5de;border-radius:17px;padding:20px 22px}
+.panel-title {font-size:19px;font-weight:700;margin-bottom:12px;letter-spacing:-.45px}
+.shop-row {display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #edf0ea;padding:13px 0;font-size:14px;overflow-wrap:anywhere}
+.shop-row small {display:block;color:#63766e;margin-top:3px}
+.shop-row span:last-child{text-align:right}
+.tag {display:inline-block;font-size:12px;font-weight:600;padding:4px 9px;border-radius:8px;color:#16604b;background:#e4f4e8}
+.pending {color:#86510c;background:#fff0ce}
+.rejected {color:#9e3f36;background:#fce8e2}
+.empty {color:#52685f;border:1px dashed #cbd9ce;border-radius:12px;text-align:center;padding:35px 15px}
+.empty b {display:block;color:#1c3e33;margin-bottom:6px}
+.shopai-footer {margin:26px 0;color:#60746a;font-size:12px}
+@media(max-width:700px){
+ .shop-banner {padding:24px}
+ .shop-banner img {display:none}
+ .block-container {padding:3.5rem 1rem 2rem}
+ .panel {padding:14px}
+}
+</style>""", unsafe_allow_html=True)
 
 
-def page_header(title: str, tag: str = "", subtitle: str = ""):
-    st.markdown(f"""
-    <div class="page-header">
-        {f'<div class="pill">{tag}</div>' if tag else ''}
-        <div class="title">{title}</div>
-        {f'<p class="subtitle">{subtitle}</p>' if subtitle else ''}
-    </div>
-    """, unsafe_allow_html=True)
+def page_header(title, tag="", subtitle=""):
+    st.markdown(f'<div class="eyebrow">{escape(tag)}</div><div class="page-title">{escape(title)}</div>'
+                f'<div class="subtitle">{escape(subtitle)}</div>', unsafe_allow_html=True)
 
 
 def sidebar_brand():
-    st.sidebar.markdown("""
-    <div class="shopai-brand">
-        <div class="title">🛒 ShopAI</div>
-        <div class="tag">The shop, in sync</div>
-    </div>
-    """, unsafe_allow_html=True)
+    with st.sidebar:
+        st.markdown('<div class="brand"><b>S</b>ShopAI</div>', unsafe_allow_html=True)
+        for group, links in [
+            ("Workspace", [("app.py", "Overview", "space_dashboard"),
+                           (CHAT, "New order", "add_shopping_cart"), (ORDERS, "Orders", "receipt_long")]),
+            ("Manage", [(INVENTORY, "Inventory", "inventory_2"),
+                        (CUSTOMERS, "Customers", "group"), (DASHBOARD, "Analytics", "bar_chart")]),
+        ]:
+            st.markdown(f'<div class="eyebrow">{group}</div>', unsafe_allow_html=True)
+            for path, label, icon in links:
+                st.page_link(path, label=label, icon=f":material/{icon}:", use_container_width=True)
 
 
-def badge(text: str, kind: str = "ok"):
-    return f'<span class="badge badge-{kind}">{text}</span>'
-
-
-def status_to_badge(status: str) -> str:
-    mapping = {
-        "PENDING": "pending",
-        "CONFIRMED": "confirmed",
-        "REJECTED": "rejected",
-    }
-    return badge(status, mapping.get(status.upper(), "ok"))
+def status_to_badge(status):
+    kind = status.lower() if status in ("PENDING", "REJECTED") else "confirmed"
+    return f'<span class="tag {kind}">{escape(status.title())}</span>'
 
 
 def footer():
-    st.markdown(
-        '<div class="shopai-footer">'
-        'ShopAI · Autonomous AI Business Agent · MVP for hackathon demonstration'
-        '</div>',
-        unsafe_allow_html=True,
-    )
+    st.markdown('<div class="shopai-footer">ShopAI · Demo workspace · Prices in PKR · No payments processed</div>',
+                unsafe_allow_html=True)

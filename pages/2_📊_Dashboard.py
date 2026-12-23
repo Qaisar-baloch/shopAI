@@ -56,24 +56,10 @@ def cached_inventory_health():
 # Page header
 # ---------------------------------------------------------------
 page_header(
-    "Your shop, in one clear view",
+    "Sales and restocking",
     "SHOP OVERVIEW",
-    "See what needs attention, what is selling, and where your next decision is hiding.",
+    "Review confirmed sales, popular products and suggested stock levels.",
 )
-
-
-# ---- Sidebar ----
-with st.sidebar:
-    st.divider()
-    st.subheader("🛠️ Demo Controls")
-    if st.button("🔄 Reset Demo Data", use_container_width=True):
-        from seed import seed
-        seed()
-        st.cache_data.clear()
-        st.session_state.messages = []
-        st.session_state.draft_items = []
-        st.success("Demo data reset.")
-        st.rerun()
 
 
 health = cached_inventory_health()

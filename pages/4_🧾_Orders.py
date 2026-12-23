@@ -4,9 +4,8 @@ from db import (
     pending_orders,
     recent_orders,
     order_items_for,
-    update_order_status,
 )
-from inventory import accept_order, reject_order
+from inventory import accept_order, reject_order, reopen_order
 from styles import inject_theme, page_header, sidebar_brand, footer
 
 st.set_page_config(page_title="Orders · ShopAI", page_icon="🧾", layout="wide")
@@ -34,15 +33,32 @@ def cached_items(order_id):
 # Page header
 # ---------------------------------------------------------------
 page_header(
-    "Every order, accounted for",
-    "ORDER PULSE",
-    "Review demand, move orders forward, and keep every customer promise visible.",
+    "Order queue",
+    "Fulfillment",
+    "Check each basket before accepting. Only approved orders reduce stock.",
 )
 
 
 # ================================================================
 # SECTION 1 — Pending orders
 # ================================================================
+def decide(action, order):
+    result = action(order["id"])
+    st.cache_data.clear()
+    message = {
+        accept_order: "Confirmed and stock updated",
+        reject_order: "Rejected without changing stock",
+        reopen_order: "Reopened for review",
+    }[action]
+    st.session_state["order_feedback"] = (
+        result["ok"], result.get("error", f"{order['order_code']} · {message}")
+    )
+    st.rerun()
+
+
+feedback = st.session_state.pop("order_feedback", None)
+if feedback:
+    (st.success if feedback[0] else st.error)(feedback[1])
 pending = cached_pending()
 
 if pending:
@@ -80,16 +96,7 @@ if pending:
                     use_container_width=True,
                     type="primary",
                 ):
-                    result = accept_order(order["id"])
-                    if not result["ok"]:
-                        st.error(f"Failed: {result['error']}")
-                    else:
-                        msg = "Order accepted. Stock deducted."
-                        if result.get("warnings"):
-                            msg += " Warnings: " + "; ".join(result["warnings"])
-                        st.success(msg)
-                        st.cache_data.clear()
-                        st.rerun()
+                    decide(accept_order, order)
 
             with col_b:
                 if st.button(
@@ -97,13 +104,7 @@ if pending:
                     key=f"reject_{order['id']}",
                     use_container_width=True,
                 ):
-                    result = reject_order(order["id"])
-                    if result["ok"]:
-                        st.warning("Order rejected. No stock changes.")
-                        st.cache_data.clear()
-                        st.rerun()
-                    else:
-                        st.error(f"Failed: {result['error']}")
+                    decide(reject_order, order)
 
 else:
     st.success("✅ No pending orders right now.")
@@ -158,34 +159,8 @@ else:
             else:
                 st.caption("No items.")
 
-            if order["status"] == "PENDING":
-                c1, c2 = st.columns(2)
-                with c1:
-                    if st.button(
-                        "✅ Accept",
-                        key=f"hist_accept_{order['id']}",
-                        use_container_width=True,
-                    ):
-                        accept_order(order["id"])
-                        st.cache_data.clear()
-                        st.rerun()
-                with c2:
-                    if st.button(
-                        "❌ Reject",
-                        key=f"hist_reject_{order['id']}",
-                        use_container_width=True,
-                    ):
-                        reject_order(order["id"])
-                        st.cache_data.clear()
-                        st.rerun()
-            elif order["status"] == "REJECTED":
-                if st.button(
-                    "🔄 Reopen as Pending",
-                    key=f"reopen_{order['id']}",
-                    use_container_width=True,
-                ):
-                    update_order_status(order["id"], "PENDING")
-                    st.cache_data.clear()
-                    st.rerun()
+            if order["status"] == "REJECTED":
+                if st.button("Reopen for review", key=f"reopen_{order['id']}"):
+                    decide(reopen_order, order)
 
 footer()

@@ -33,9 +33,9 @@ def cached_items(order_id):
 # Page header
 # ---------------------------------------------------------------
 page_header(
-    "Know every regular",
+    "Customers",
     "CUSTOMER RELATIONSHIPS",
-    "Keep customer details, order history, and repeat business in one calm workspace.",
+    "Review order history and confirmed spending for each customer.",
 )
 
 
@@ -43,7 +43,7 @@ customers = cached_customers()
 
 if not customers:
     st.info(
-        "No customers yet. Place an order from **💬 Customer Chat** "
+        "No customers yet. Place an order from **New order** "
         "(use a real name instead of 'Guest') and they'll show up here."
     )
     footer()
@@ -112,7 +112,7 @@ if selected_name:
     if not orders:
         st.caption("This customer has no orders.")
     else:
-        total_spent = sum(float(o["total"] or 0) for o in orders)
+        total_spent = sum(float(o["total"] or 0) for o in orders if o["status"] == "CONFIRMED")
         confirmed = [o for o in orders if o["status"] == "CONFIRMED"]
         pending = [o for o in orders if o["status"] == "PENDING"]
 

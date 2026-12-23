@@ -2,7 +2,7 @@ from db import (
     list_products,
     get_product_by_id,
     create_order,
-    deduct_stock,
+    change_order_status,
 )
 
 
@@ -48,7 +48,7 @@ def compute_totals(items):
     grand_total = 0.0
     for item in items:
         product = get_product_by_id(item["product_id"])
-        unit_price = float(product["unit_price"])
+        unit_price = float(product["unit_price"]) if product else 0.0
         qty = float(item["quantity"])
         line_total = round(qty * unit_price, 2)
         grand_total += line_total
@@ -132,6 +132,8 @@ def execute_order(summary, customer="Guest"):
     Persist order with status='PENDING'. Stock is deducted later
     when the shopkeeper accepts the order (Phase U2).
     """
+    if summary.get("out_of_stock"):
+        return {"ok": False, "error": "Resolve unavailable items before submitting."}
     items = summary.get("items", [])
     if not items:
         return {"ok": False, "error": "No items to order"}
@@ -161,29 +163,24 @@ def execute_order(summary, customer="Guest"):
 # ---------------------------------------------------------------
 # Accept order (shopkeeper action — deducts stock, sets CONFIRMED)
 # ---------------------------------------------------------------
+def _transition(order_id, status):
+    try:
+        change_order_status(order_id, status)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    return {"ok": True, "warnings": []}
+
+
 def accept_order(order_id):
-    """Deduct stock for all items and mark order CONFIRMED."""
-    from db import order_items_for
-
-    items = order_items_for(order_id)
-    if not items:
-        return {"ok": False, "error": "Order has no items"}
-
-    warnings = []
-    for it in items:
-        try:
-            deduct_stock(it["product_id"], it["quantity"])
-        except ValueError as e:
-            warnings.append(str(e))
-
-    from db import update_order_status
-    update_order_status(order_id, "CONFIRMED")
-
-    return {"ok": True, "warnings": warnings}
+    return _transition(order_id, "CONFIRMED")
 
 
 def reject_order(order_id, reason="Rejected by shopkeeper"):
-    """Mark order REJECTED. No stock changes."""
-    from db import update_order_status
-    update_order_status(order_id, "REJECTED")
-    return {"ok": True, "reason": reason}
+    result = _transition(order_id, "REJECTED")
+    if result["ok"]:
+        result["reason"] = reason
+    return result
+
+
+def reopen_order(order_id):
+    return _transition(order_id, "PENDING")

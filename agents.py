@@ -756,8 +756,8 @@ def _deterministic_reply(intent, data, language):
         return header + "\n" + "\n".join(lines)
 
     if intent == "confirm":
-        return ("Confirm karne ke liye neeche Confirm Order dabaiye."
-                if is_ur else "Click Confirm Order below.")
+        return ("Confirm karne ke liye upar Send for approval dabaiye."
+                if is_ur else "Click Send for approval above.")
 
     return None
 

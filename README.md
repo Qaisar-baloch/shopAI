@@ -13,25 +13,26 @@ The application is currently documented through its source repository. A public 
 
 ## What it does
 
-The Streamlit interface is split into five work areas:
+The Streamlit interface is split into six work areas:
 
 | Page | Purpose |
 |---|---|
-| Customer Chat | Enter natural-language orders and review parsed items, availability, alternatives and totals |
-| Dashboard | View order and sales summaries, best sellers and restock recommendations |
-| Inventory | Maintain products, aliases, unit prices and stock levels |
+| Overview | Check confirmed sales, pending orders, stock alerts and the latest baskets |
+| New order | Search products, set quantities and submit a basket without an API key. Alternatively, enter natural-language orders and review parsed items, availability, alternatives and totals |
+| Analytics | View order and sales summaries, best sellers and restock recommendations |
+| Inventory | Manage stock and export filtered results as CSV |
 | Orders | Review incoming orders and accept or reject them |
 | Customers | View the customer directory and order history |
 
 ### Order and inventory flow
 
-1. A customer enters an order in natural language.
+1. A customer uses the catalog or enters an order in natural language.
 2. The local parser handles known product names, aliases, quantities and units. The Groq-backed language workflow is used where AI interpretation is needed.
 3. The application resolves product records from SQLite and checks available stock.
 4. Product prices and stock values come from the database, not from model-generated text.
 5. Out-of-stock items can be accompanied by in-stock alternatives.
-6. An accepted customer order is saved with a pending status.
-7. The shopkeeper can accept or reject the order. Stock deduction occurs when the order is accepted, rather than at the initial order request.
+6. Send for approval creates a pending order. Resolve unavailable lines first.
+7. The shopkeeper can accept or reject the order. Approval checks and deducts all items in one SQLite transaction. If stock has changed and any line cannot be filled, the entire order stays pending.
 8. The dashboard and restock module use stored order and inventory data to provide summaries.
 
 ## Architecture
@@ -143,7 +144,9 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ~~~
 
-### 4. Configure the Groq API key
+### 4. Optional Groq API key
+
+Skip to step 5 for catalog ordering and local parsing. Follow this step for AI language fallback.
 
 Copy the example file:
 
@@ -176,6 +179,12 @@ streamlit run app.py
 The local application normally opens at http://localhost:8501. The app initializes the database and loads sample products when the product table is empty.
 
 ## Tests
+
+Run the checkout regression tests from the project root. They use a temporary database.
+
+~~~bash
+python -m unittest discover -s tests -p test_checkout.py
+~~~
 
 The repository includes focused scripts for order parsing and inventory / pricing scenarios:
 
