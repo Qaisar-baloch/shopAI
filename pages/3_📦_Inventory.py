@@ -25,24 +25,10 @@ def cached_products():
 # Page header
 # ---------------------------------------------------------------
 page_header(
-    "Know what is moving",
+    "Inventory",
     "INVENTORY OPERATIONS",
-    "Monitor stockouts, spot restock risk, and keep the product catalog ready for live customer demand.",
+    "Search products, check stock levels and export your filtered catalog.",
 )
-
-
-# ---------------------------------------------------------------
-# Sidebar: demo controls
-# ---------------------------------------------------------------
-with st.sidebar:
-    st.divider()
-    st.subheader("🛠️ Demo Controls")
-    if st.button("🔄 Reseed Products", use_container_width=True):
-        from seed import seed
-        seed()
-        st.cache_data.clear()
-        st.success("Products reseeded.")
-        st.rerun()
 
 
 # ---------------------------------------------------------------
@@ -58,7 +44,7 @@ with tab_view:
     products = cached_products()
 
     if not products:
-        st.info("No products yet. Click **🔄 Reseed Products** in the sidebar, or use the **➕ Add Product** tab.")
+        st.info("No products yet. Use the **➕ Add Product** tab.")
     else:
         col1, col2, col3 = st.columns([3, 2, 2])
         with col1:
@@ -136,6 +122,15 @@ with tab_view:
 
             df = pd.DataFrame(rows)
             st.dataframe(df, use_container_width=True, hide_index=True)
+            export = df.copy()
+            for column in ("Name", "Aliases", "Unit"):
+                export[column] = export[column].map(
+                    lambda v: "'" + v if v.lstrip().startswith(("=", "+", "-", "@")) else v
+                )
+            st.download_button(
+                f"Export {len(df)} products · CSV", export.to_csv(index=False).encode("utf-8-sig"),
+                "shopai-inventory.csv", "text/csv", icon=":material/download:",
+            )
 
 
 # ===============================================================
