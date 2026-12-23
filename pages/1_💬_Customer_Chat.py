@@ -1,4 +1,5 @@
 import streamlit as st
+from comparison import compare, shopping_reply
 from db import (
     init_db,
     find_product, get_product_by_id, list_products,
@@ -95,6 +96,26 @@ with st.container(border=True):
             st.warning(f"Only {stock:g} {unit} available. Select a smaller quantity or another product.")
         else:
             st.caption(f"{stock:g} {unit} available  ·  Line total Rs. {qty * product['unit_price']:,.2f}")
+
+        with st.expander("Compare in-stock options · budget finder"):
+            search, budget = st.columns(2)
+            query = search.text_input("Name or alias", placeholder="Search within this unit")
+            limit = budget.number_input("Maximum line cost (Rs.)", 0.0, value=1000.0)
+            rows = compare(products.values(), query, unit, qty, limit)
+            st.caption(f"{qty:g} {unit} each · ranked by line cost. Check pack sizes before choosing.")
+            if rows:
+                st.dataframe([{"Item": p["name"], "Rs. / unit": p["unit_price"],
+                               "Line (Rs.)": cost, "Available": p["current_stock"]}
+                              for cost, p in rows], hide_index=True, use_container_width=True)
+                option = st.selectbox("Choose a match", [p["id"] for _, p in rows],
+                                      format_func=label)
+                choice = products[option]
+                if st.button("Set basket quantity for this match"):
+                    _add_to_draft([dict(product=choice["name"], product_id=option,
+                                        quantity=qty, unit=unit, unit_price=choice["unit_price"])])
+                    st.rerun()
+            else:
+                st.info("No matches. Adjust quantity, search or budget.")
     else:
         st.info("Add a product in Inventory to start taking orders.")
 
@@ -142,7 +163,14 @@ for msg in st.session_state.messages:
         st.markdown(msg["content"])
 
 
-user_msg = st.chat_input("Type your order...")
+user_msg = st.chat_input("Order or try ‘compare rice under 500’")
+if user_msg:
+    comparison = shopping_reply(user_msg, products.values())
+    if comparison:
+        st.session_state.messages.extend([{"role": "user", "content": user_msg},
+                                          {"role": "assistant", "content": comparison}])
+        _trim_messages()
+        st.rerun()
 if user_msg:
     st.session_state.messages.append({"role": "user", "content": user_msg})
     with st.chat_message("user"):
@@ -340,3 +368,4 @@ if user_msg:
             st.session_state.messages.append({"role": "assistant", "content": reply})
             _trim_messages()
             st.rerun()
+
